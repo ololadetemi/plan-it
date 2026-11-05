@@ -1,5 +1,6 @@
 import { pushSubs, reminderLog, tasks, users } from "./db";
 import { sendToUser } from "./push";
+import { STALL_AT, dateInTz, isInactive, isWeekday } from "./accountability";
 
 const CATCH_UP_MIN = 20; // if the scheduler runs late, still send a slot that passed this recently
 const hhmm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
@@ -64,6 +65,29 @@ export async function runReminders(now = new Date()) {
           : { title: "Time to plan tomorrow", body: "Everything's ticked off for today. What's on for tomorrow?", url: "/?plan=1", tag: "plan", badgeCount: 0 }
         : { title: `${name}, ${open.length} ${open.length === 1 ? "task" : "tasks"} open today`, body: titles + (open.length > 3 ? ` and ${open.length - 3} more` : ""), url: "/", tag: "checkin", badgeCount: open.length };
       await deliver(uid, slotKey, payload);
+    }
+
+    // Accountability nudge: at most one a day, at the first check-in time, weekdays only
+    const firstCheckin = [...(p.times ?? [])].sort()[0];
+    if (firstCheckin && isWeekday(date)) {
+      const at = toMin(firstCheckin);
+      if (minutes >= at && minutes - at < CATCH_UP_MIN) {
+        considered++;
+        const dismissed: string[] = p.cardsDismissed?.date === date ? p.cardsDismissed.keys ?? [] : [];
+        // Most-moved open task that was not touched today (acting on it counts as dealing with it)
+        const stuck = (await (await tasks()).find({ userId: uid, done: false, archived: { $ne: true }, movedCount: { $gte: STALL_AT } }).toArray())
+          .filter((t: any) => !t.updatedAt || dateInTz(new Date(t.updatedAt), tz) !== date)
+          .sort((a: any, b: any) => b.movedCount - a.movedCount || a.date.localeCompare(b.date))[0];
+        const nudge = stuck && !dismissed.includes("stalled")
+          ? `${stuck.title} has moved ${stuck.movedCount} times. Do it today, give it a time, or let it go?`
+          : !dismissed.includes("inactivity") && isInactive(p.lastActivity, date)
+            ? "It's been a few days. Want to put today's top three down?"
+            : null;
+        if (nudge) {
+          const key = `${date}|nudge`;
+          if (await claim(uid, key)) await deliver(uid, key, { title: "Plan-it", body: nudge, url: "/", tag: "accountability", badgeCount: open.length });
+        }
+      }
     }
 
     // High priority tasks with a due time today: 1 hour before, 30 minutes before, and at the due time
