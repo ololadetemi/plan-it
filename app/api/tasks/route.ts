@@ -1,5 +1,5 @@
 import { tasks } from "@/lib/db";
-import { bad, cleanTask, requireUser } from "@/lib/api";
+import { bad, cleanTask, requireUser, touchActivity } from "@/lib/api";
 
 const publicTask = ({ userId, ...t }: any) => ({ ...t, id: t._id, _id: undefined });
 
@@ -22,10 +22,12 @@ export async function POST(req: Request) {
   const last = await col.find({ userId: a.uid }).sort({ order: -1 }).limit(1).next();
   const doc = {
     _id: id, userId: a.uid, done: false, doneAt: null, fav: false,
+    movedCount: typeof b.movedCount === "number" ? Math.max(0, Math.min(999, Math.floor(b.movedCount))) : 0, // kept when Undo restores a task
     order: typeof b.order === "number" ? b.order : (last?.order ?? 0) + 1,
     createdAt: new Date(), ...c.ok,
   };
   try { await col.insertOne(doc); }
   catch (e: any) { if (e?.code === 11000) return bad("That task already exists.", 409); throw e; }
+  await touchActivity(a.uid);
   return Response.json(publicTask(doc), { status: 201 });
 }

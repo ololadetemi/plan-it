@@ -1,6 +1,7 @@
 import { ObjectId } from "mongodb";
 import { getUserId } from "./session";
 import { users } from "./db";
+import { dateInTz } from "./accountability";
 
 export const bad = (error: string, status = 400) => Response.json({ error }, { status });
 
@@ -21,11 +22,25 @@ export const DEFAULT_PROFILE = {
   timezone: "UTC",
   setupDone: false,
   celebrated: [] as string[],
+  lastActivity: null as string | null,
+  cardsDismissed: { date: "", keys: [] as string[] },
 };
 
 export async function getProfile(uid: string) {
   const u = await (await users()).findOne({ _id: new ObjectId(uid) });
-  return u ? { ...DEFAULT_PROFILE, ...(u.profile ?? {}) } : null;
+  if (!u) return null;
+  const p = { ...DEFAULT_PROFILE, ...(u.profile ?? {}) };
+  // Accounts with no recorded activity yet count from the day they were created.
+  if (!p.lastActivity && u.createdAt) p.lastActivity = dateInTz(new Date(u.createdAt), p.timezone);
+  return p;
+}
+
+/** Records "the account did something today" (adding or completing a task), in the account's own time zone. */
+export async function touchActivity(uid: string) {
+  const col = await users();
+  const _id = new ObjectId(uid);
+  const u = await col.findOne({ _id }, { projection: { "profile.timezone": 1 } });
+  await col.updateOne({ _id }, { $set: { "profile.lastActivity": dateInTz(new Date(), u?.profile?.timezone || "UTC") } });
 }
 
 const THEMES = ["pink", "blue", "amber", "green", "mono"];
@@ -67,6 +82,11 @@ export function cleanProfile(b: any): { ok: Record<string, unknown> } | { error:
     out.timezone = String(b.timezone);
   }
   if ("setupDone" in b) out.setupDone = !!b.setupDone;
+  if ("cardsDismissed" in b) {
+    const c = b.cardsDismissed;
+    if (!c || !isDate(c.date) || !Array.isArray(c.keys) || c.keys.length > 10) return { error: "Invalid dismissal." };
+    out.cardsDismissed = { date: c.date, keys: c.keys.map((k: unknown) => String(k).slice(0, 40)) };
+  }
   if ("celebrated" in b) {
     if (!Array.isArray(b.celebrated) || b.celebrated.length > 200) return { error: "Invalid celebrations." };
     out.celebrated = b.celebrated.map((x: unknown) => String(x).slice(0, 20));

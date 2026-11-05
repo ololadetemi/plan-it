@@ -426,3 +426,12 @@
 .pl .confetti-layer { border-radius: 0; }
 .pl .pl-stage { margin: 0 auto; padding: 16px 12px; min-height: 100dvh; display: flex; align-items: center; }
 .pl .pl-stage > .wizard { width: 100%; }
+
+.pl .tag.stuck { background: #fff1d6; color: #9a6b12; font-weight: 600; }
+.pl .acct-card { position: relative; margin: 2px 0 12px; padding: 11px 34px 11px 13px; border-radius: 14px;
+  background: var(--plan-bg); border: 1px solid var(--accent-line); font-size: 13px; line-height: 1.4; color: var(--plum); }
+.pl .acct-card .b-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 9px; }
+.pl .acct-x { position: absolute; top: 6px; right: 6px; border: 0; background: transparent; color: var(--plum-soft); font-size: 17px; line-height: 1; padding: 2px 7px; border-radius: 8px; }
+.pl .acct-x:hover { background: var(--lilac); color: var(--plum); }
+.pl .acct-card input[type=time] { border: 1.5px solid var(--line); background: #fff; color: var(--plum); color-scheme: light; border-radius: 10px; padding: 4px 8px; font-size: 13px; }
+.pl .pill:disabled { opacity: .5; cursor: default; }

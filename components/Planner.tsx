@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   PALETTE, addDays, api, fmtDate, fmtTime, sortTasks, todayStr, tomorrowStr, ymd, type Profile, type Task,
 } from "@/lib/client";
+import { dateInTz, isInactive, isWeekday, stalled } from "@/lib/accountability";
 import type { Pwa } from "./usePwa";
 import {
   COUNT_LINES, ENCOURAGE, ENCOURAGE_ALL, QUOTES, STREAK_LINES, STREAK_MILESTONES, THEME_META, isCountMilestone,
@@ -50,6 +51,8 @@ export default function Planner({ profile, tasks, setTasks, reload, saveProfile,
   const [priority, setPriority] = useState<Task["priority"]>("normal");
   const [dueTime, setDueTime] = useState("");
   const [formErr, setFormErr] = useState("");
+  const [activeNow, setActiveNow] = useState(false);           // added or finished a task since this page loaded
+  const [timing, setTiming] = useState<{ id: string; time: string } | null>(null); // "Give it a time" picker
 
   const newQuote = useCallback(() => setQuote((q) => { let n; do { n = pick(QUOTES); } while (QUOTES.length > 1 && n === q); return n; }), []);
   useEffect(() => { newQuote(); }, [newQuote]);
@@ -111,7 +114,14 @@ export default function Planner({ profile, tasks, setTasks, reload, saveProfile,
 
   /* ---------- mutations (optimistic, then server) ---------- */
   function patch(id: string, p: Partial<Task>) {
-    setTasks((ts) => ts.map((t) => (t.id === id ? { ...t, ...p } : t)));
+    setTasks((ts) => ts.map((t) => {
+      if (t.id !== id) return t;
+      const n = { ...t, ...p };
+      // Same rules the server applies: +1 when moved to a later day, back to 0 when finished.
+      if (p.done === true) n.movedCount = 0;
+      else if (p.date && p.date > t.date) n.movedCount = (t.movedCount ?? 0) + 1;
+      return n;
+    }));
     api(`/api/tasks/${id}`, "PATCH", p).catch((e) => { showToast(e.message); reload(); });
   }
 
@@ -121,6 +131,7 @@ export default function Planner({ profile, tasks, setTasks, reload, saveProfile,
     const before = tasks;
     patch(t.id, { done, doneAt });
     if (!done) return;
+    setActiveNow(true);
     const after = before.map((x) => (x.id === t.id ? { ...x, done, doneAt } : x));
     const total = after.filter((x) => x.done).length;
     const firstToday = !before.some((x) => x.done && x.doneAt && ymd(new Date(x.doneAt)) === today);
@@ -198,12 +209,20 @@ export default function Planner({ profile, tasks, setTasks, reload, saveProfile,
       setTasks((ts) => [...ts, t]);
       await api("/api/tasks", "POST", t);
     } catch (e: any) { showErr(e.message); reload(); return; }
+    setActiveNow(true);
     setTitle(""); setNewCat(""); setCategory(cat); setPriority("normal"); setDueTime("");
     setReuseOpen(false);
     titleRef.current?.focus();
   }
   function showErr(m: string) { setFormErr(m); setTimeout(() => setFormErr((x) => (x === m ? "" : x)), 3500); }
   const defaultDate = () => (view === "tomorrow" ? tomorrow : view === "later" ? addDays(2) : today);
+
+  /* ---------- accountability cards (weekdays only, by the account's time zone) ---------- */
+  const acctToday = dateInTz(new Date(), profile.timezone);
+  const dismissedKeys = profile.cardsDismissed?.date === acctToday ? profile.cardsDismissed.keys : [];
+  const dismissCard = (key: string) => saveProfile({ cardsDismissed: { date: acctToday, keys: [...dismissedKeys, key] } }).catch(() => {});
+  const stuck = isWeekday(acctToday) && !dismissedKeys.includes("stalled") ? stalled(tasks)[0] : undefined;
+  const quiet = isWeekday(acctToday) && !activeNow && !dismissedKeys.includes("inactivity") && isInactive(profile.lastActivity, acctToday);
 
   /* ---------- reuse ---------- */
   const favorites = useMemo(() => { const m = new Map<string, Task>(); tasks.forEach((t) => t.fav && m.set(t.title.toLowerCase(), t)); return [...m.values()]; }, [tasks]);
@@ -247,8 +266,9 @@ export default function Planner({ profile, tasks, setTasks, reload, saveProfile,
         </button>
         <div className="t-body">
           <div className="t-title">{t.title}</div>
-          {(t.priority !== "normal" || (view === "today" && t.date < today) || showCat) && (
+          {(t.priority !== "normal" || (view === "today" && t.date < today) || showCat || (!t.done && (t.movedCount ?? 0) >= 3)) && (
             <div className="t-meta">
+              {!t.done && (t.movedCount ?? 0) >= 3 && <span className="tag stuck" title={`Moved ${t.movedCount} times`}>Stuck</span>}
               {t.priority === "high" && <span className="tag high">{t.dueTime ? `high · by ${fmtTime(t.dueTime)}` : "high"}</span>}
               {t.priority === "low" && <span className="tag low">low</span>}
               {view === "today" && t.date < today && <span className="tag early">from {fmtDate(t.date)}</span>}
@@ -386,7 +406,39 @@ export default function Planner({ profile, tasks, setTasks, reload, saveProfile,
           ))}
         </nav>
 
-        <main>{renderList()}</main>
+        <main>
+          {view === "today" && stuck && (
+            <div className="acct-card" role="status">
+              <button className="acct-x" aria-label="Dismiss" onClick={() => { setTiming(null); dismissCard("stalled"); }}>×</button>
+              <div className="acct-text">{stuck.title} has moved {stuck.movedCount} times. Do it today, give it a time, or let it go?</div>
+              {timing?.id === stuck.id ? (
+                <div className="b-actions">
+                  <input type="time" aria-label="Due time" value={timing.time} onChange={(e) => setTiming({ id: stuck.id, time: e.target.value })} />
+                  <button className="pill solid" disabled={!timing.time} onClick={() => {
+                    patch(stuck.id, { date: today, priority: "high", dueTime: timing.time });
+                    setTiming(null); dismissCard("stalled");
+                    showToast(`Set for ${fmtTime(timing.time)} today`);
+                  }}>Save time</button>
+                  <button className="pill" onClick={() => setTiming(null)}>Back</button>
+                </div>
+              ) : (
+                <div className="b-actions">
+                  <button className="pill solid" onClick={() => { if (stuck.date !== today) patch(stuck.id, { date: today }); dismissCard("stalled"); }}>Do it today</button>
+                  <button className="pill" onClick={() => setTiming({ id: stuck.id, time: stuck.dueTime ?? "" })}>Give it a time</button>
+                  <button className="pill" onClick={() => { removeTask(stuck); dismissCard("stalled"); }}>Let it go</button>
+                </div>
+              )}
+            </div>
+          )}
+          {view === "today" && !stuck && quiet && (
+            <div className="acct-card" role="status">
+              <button className="acct-x" aria-label="Dismiss" onClick={() => dismissCard("inactivity")}>×</button>
+              <div className="acct-text">It&apos;s been a few days. Want to put today&apos;s top three down?</div>
+              <div className="b-actions"><button className="pill solid" onClick={() => { dismissCard("inactivity"); titleRef.current?.focus(); }}>Add a task</button></div>
+            </div>
+          )}
+          {renderList()}
+        </main>
 
         <footer className="add">
           <div className={"toast" + (toast ? " show" : "")} role="status" aria-live="polite">

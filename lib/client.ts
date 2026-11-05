@@ -2,11 +2,14 @@ export type Task = {
   id: string; title: string; category: string; date: string;
   priority: "low" | "normal" | "high"; dueTime: string | null;
   done: boolean; doneAt: number | null; fav?: boolean; order: number;
+  movedCount?: number; // times pushed to a later day; reset when finished
 };
 export type Profile = {
   name: string; theme: string; categories: string[]; times: string[];
   planEnabled: boolean; planTime: string; timezone: string; setupDone: boolean;
   celebrated: string[];
+  lastActivity: string | null;
+  cardsDismissed: { date: string; keys: string[] };
 };
 
 const pad = (n: number) => String(n).padStart(2, "0");
