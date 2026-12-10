@@ -5,16 +5,15 @@ export type TourStep = {
   target: string;   // points at the first element with data-tour="<target>"
   title: string;
   text: React.ReactNode;
-  before?: () => void;                                   // e.g. open a menu so the target exists
-  action?: { label: string; run: () => unknown | Promise<unknown> }; // a button that does the thing
+  before?: () => void; // e.g. open or close a menu
+  always?: boolean;     // keep the step even if the target only appears after `before`
 };
 
-/** A short spotlight walkthrough. Steps whose element is missing (and that have no `before`) are skipped. */
-export default function Tour({ steps, onDone, skipLabel = "Skip tips" }: { steps: TourStep[]; onDone: () => void; skipLabel?: string }) {
-  const [live] = useState(() => steps.filter((s) => s.before || document.querySelector(`[data-tour="${s.target}"]`)));
+/** A spotlight walkthrough with Next / Got it. Steps whose element is missing are skipped unless marked `always`. */
+export default function Tour({ steps, onDone }: { steps: TourStep[]; onDone: () => void }) {
+  const [live] = useState(() => steps.filter((s) => s.always || document.querySelector(`[data-tour="${s.target}"]`)));
   const [i, setI] = useState(0);
   const [rect, setRect] = useState<DOMRect | null>(null);
-  const [busy, setBusy] = useState(false);
   const step = live[i];
 
   const measure = useCallback(() => {
@@ -62,10 +61,7 @@ export default function Tour({ steps, onDone, skipLabel = "Skip tips" }: { steps
         <p className="tour-title" id="tour-title">{step.title}</p>
         <p className="tour-text">{step.text}</p>
         <div className="tour-actions">
-          {(!last || step.action) && <button type="button" className="tour-skip" onClick={onDone}>{skipLabel}</button>}
-          {step.action
-            ? <button type="button" className="pill solid" autoFocus disabled={busy} onClick={async () => { setBusy(true); try { await step.action!.run(); } finally { setBusy(false); } next(); }}>{step.action.label}</button>
-            : <button type="button" className="pill solid" autoFocus onClick={next}>{last ? "Got it" : "Next"}</button>}
+          <button type="button" className="pill solid" autoFocus onClick={next}>{last ? "Got it" : "Next"}</button>
         </div>
       </div>
     </div>

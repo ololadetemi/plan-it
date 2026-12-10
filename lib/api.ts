@@ -26,6 +26,7 @@ export const DEFAULT_PROFILE = {
   cardsDismissed: { date: "", keys: [] as string[] },
   reuseHidden: [] as string[],
   tourDone: false,
+  tourVersion: 0,
 };
 
 export async function getProfile(uid: string) {
@@ -94,6 +95,7 @@ export function cleanProfile(b: any): { ok: Record<string, unknown> } | { error:
     out.reuseHidden = [...new Set(b.reuseHidden.map((x: unknown) => String(x).trim().toLowerCase().slice(0, 200)).filter(Boolean))];
   }
   if ("tourDone" in b) out.tourDone = !!b.tourDone;
+  if ("tourVersion" in b) out.tourVersion = Math.max(0, Math.min(100, Math.floor(Number(b.tourVersion) || 0)));
   if ("celebrated" in b) {
     if (!Array.isArray(b.celebrated) || b.celebrated.length > 200) return { error: "Invalid celebrations." };
     out.celebrated = b.celebrated.map((x: unknown) => String(x).slice(0, 20));

@@ -12,6 +12,7 @@ export type Profile = {
   cardsDismissed: { date: string; keys: string[] };
   reuseHidden?: string[]; // lower-cased titles hidden from Reuse
   tourDone?: boolean;
+  tourVersion?: number; // which walkthrough version this account has seen
 };
 
 const pad = (n: number) => String(n).padStart(2, "0");
