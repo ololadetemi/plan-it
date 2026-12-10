@@ -64,6 +64,15 @@ export default function App() {
     window.location.href = "/login";
   }
 
+  async function deleteAccount(password: string): Promise<string | null> {
+    const r = await fetch("/api/account", { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ password }) });
+    if (!r.ok) return (await r.json().catch(() => ({}))).error || "Something went wrong. Try again.";
+    try { const reg = await navigator.serviceWorker?.getRegistration(); await (await reg?.pushManager.getSubscription())?.unsubscribe(); } catch {}
+    (navigator as any).clearAppBadge?.().catch?.(() => {});
+    window.location.href = "/login?deleted=1";
+    return null;
+  }
+
   return (
     <div className="pl" data-theme={preview ?? profile?.theme ?? "pink"}>
       <Icons />
@@ -94,7 +103,7 @@ export default function App() {
         />
       ) : (
         <Planner profile={profile} tasks={tasks} setTasks={setTasks} reload={reload} saveProfile={saveProfile}
-          onEditProfile={() => setEditing(true)} onSignOut={signOut} pwa={pwa} />
+          onEditProfile={() => setEditing(true)} onSignOut={signOut} onDeleteAccount={deleteAccount} pwa={pwa} />
       )}
     </div>
   );

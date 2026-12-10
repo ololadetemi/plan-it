@@ -18,9 +18,9 @@ const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 
 type Toast = { text: string; action?: { label: string; fn: () => void } } | null;
 type Overlay = { title: string; sub: string } | null;
 
-export default function Planner({ profile, tasks, setTasks, reload, saveProfile, onEditProfile, onSignOut, pwa }: {
+export default function Planner({ profile, tasks, setTasks, reload, saveProfile, onEditProfile, onSignOut, onDeleteAccount, pwa }: {
   profile: Profile; tasks: Task[]; setTasks: React.Dispatch<React.SetStateAction<Task[]>>; reload: () => void;
-  saveProfile: (p: Partial<Profile>) => Promise<void>; onEditProfile: () => void; onSignOut: () => void; pwa: Pwa;
+  saveProfile: (p: Partial<Profile>) => Promise<void>; onEditProfile: () => void; onSignOut: () => void; onDeleteAccount: (password: string) => Promise<string | null>; pwa: Pwa;
 }) {
   const meta = THEME_META[profile.theme] ?? THEME_META.pink;
   const [view, setView] = useState<View>("today");
@@ -36,6 +36,10 @@ export default function Planner({ profile, tasks, setTasks, reload, saveProfile,
   const toastTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const [celebration, setCelebration] = useState<Overlay>(null);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [delOpen, setDelOpen] = useState(false);
+  const [delPw, setDelPw] = useState("");
+  const [delErr, setDelErr] = useState("");
+  const [delBusy, setDelBusy] = useState(false);
   const [reuseOpen, setReuseOpen] = useState(false);
   const [prioOpen, setPrioOpen] = useState(false);
   const confettiRef = useRef<HTMLDivElement>(null);
@@ -344,6 +348,25 @@ export default function Planner({ profile, tasks, setTasks, reload, saveProfile,
         <div className="lace" />
         <svg className="topbow" aria-hidden="true"><use href={`#${meta.icon}`} /></svg>
         <div className="confetti-layer" ref={confettiRef} style={{ zIndex: 45 }} />
+        {delOpen && (
+          <div className="confirm-wrap" role="dialog" aria-modal="true" aria-labelledby="del-title">
+            <form className="confirm" onSubmit={async (e) => {
+              e.preventDefault(); setDelBusy(true); setDelErr("");
+              const err = await onDeleteAccount(delPw);
+              if (err) { setDelErr(err); setDelBusy(false); }
+            }}>
+              <p className="confirm-title" id="del-title">Delete your account?</p>
+              <p className="confirm-text">This permanently removes your account, all your tasks and your settings. It cannot be undone.</p>
+              <label className="confirm-label" htmlFor="del-pw">Enter your password to confirm</label>
+              <input id="del-pw" type="password" autoComplete="current-password" value={delPw} onChange={(e) => setDelPw(e.target.value)} autoFocus required />
+              {delErr && <p className="confirm-err">{delErr}</p>}
+              <div className="confirm-actions">
+                <button type="button" className="pill" onClick={() => setDelOpen(false)} disabled={delBusy}>Cancel</button>
+                <button type="submit" className="pill solid danger" disabled={delBusy || !delPw}>{delBusy ? "Deleting..." : "Delete my account"}</button>
+              </div>
+            </form>
+          </div>
+        )}
         <div className={"celebrate" + (celebration ? " show" : "")}>
           <svg className="c-icon" aria-hidden="true"><use href={`#${meta.icon}`} /></svg>
           <p className="c-title">{celebration?.title}</p>
@@ -369,6 +392,7 @@ export default function Planner({ profile, tasks, setTasks, reload, saveProfile,
                   <button className="menu-item" role="menuitem" onClick={async () => { setMenuOpen(false); showToast(await pwa.install()); }}>Install app</button>
                 )}
                 <button className="menu-item" role="menuitem" onClick={() => { setMenuOpen(false); onSignOut(); }}>Sign out</button>
+                <button className="menu-item danger" role="menuitem" onClick={() => { setMenuOpen(false); setDelPw(""); setDelErr(""); setDelOpen(true); }}>Delete account</button>
               </div>
             )}
           </div>

@@ -438,3 +438,15 @@
 
 /* The toast ignores taps so it never blocks the form under it, except its Undo button while it is showing. */
 .pl .toast.show .toast-action { pointer-events: auto; }
+
+/* Delete account */
+.pl .menu-item.danger { color: #b3261e; }
+.pl .confirm-wrap { position: absolute; inset: 0; z-index: 40; display: flex; align-items: center; justify-content: center; padding: 20px; background: rgba(40, 30, 45, .35); }
+.pl .confirm { width: 100%; max-width: 360px; background: #fff; border-radius: 18px; padding: 20px; box-shadow: 0 12px 40px rgba(0, 0, 0, .18); font-family: var(--sans); color: var(--plum); }
+.pl .confirm-title { font-family: var(--serif); font-weight: 600; font-size: 20px; margin: 0 0 8px; color: var(--plum); }
+.pl .confirm-text { font-size: 14px; line-height: 1.5; margin: 0 0 14px; color: var(--plum-soft); }
+.pl .confirm-label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 6px; }
+.pl .confirm input { width: 100%; box-sizing: border-box; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; font: inherit; font-size: 15px; background: #fff; color: var(--plum); }
+.pl .confirm-err { color: #b3261e; font-size: 13px; margin: 8px 0 0; }
+.pl .confirm-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 16px; }
+.pl .pill.solid.danger { background: #b3261e; border-color: #b3261e; color: #fff; }

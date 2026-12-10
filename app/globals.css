@@ -12,3 +12,5 @@ body{margin:0;font-family:system-ui,sans-serif;color:#1a1a1a}
 .auth-card .ok{color:#2e7d4f;font-size:14px;margin-top:10px}
 .auth-card .links{margin-top:16px;font-size:14px;display:flex;justify-content:space-between}
 .auth-card a{color:#c2467f}
+.auth-card .note{font-size:12.5px;line-height:1.5;color:#8a7d8f;margin:12px 0 0}
+.auth-card .notice{margin:0 0 12px}
