@@ -19,7 +19,8 @@ export function usePwa(): Pwa {
   const [pushSupported, setPushSupported] = useState(false);
   const [canInstall, setCanInstall] = useState(false);
   const deferred = useRef<any>(null);
-  const ios = typeof navigator !== "undefined" && /iphone|ipad|ipod/i.test(navigator.userAgent);
+  // iPads report themselves as a Mac, so also treat a touch-screen "Mac" as iOS.
+  const ios = typeof navigator !== "undefined" && (/iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1));
   const standalone = typeof window !== "undefined" && (window.matchMedia("(display-mode: standalone)").matches || (navigator as any).standalone === true);
 
   useEffect(() => {
@@ -40,13 +41,14 @@ export function usePwa(): Pwa {
     const onInstalled = () => { deferred.current = null; setCanInstall(false); };
     window.addEventListener("beforeinstallprompt", onPrompt);
     window.addEventListener("appinstalled", onInstalled);
-    if (ios && !standalone) setCanInstall(true);
+    // Offer "Install app" whenever Plan-it is open in a browser tab; install() explains the steps when the browser has no install prompt.
+    if (!standalone) setCanInstall(true);
     return () => { window.removeEventListener("beforeinstallprompt", onPrompt); window.removeEventListener("appinstalled", onInstalled); };
   }, [ios, standalone]);
 
   const toggleNotifications = useCallback(async () => {
     if (ios && !standalone) return "On iPhone and iPad, add Plan-it to your Home Screen first (Share, then Add to Home Screen). Then turn notifications on from the installed app.";
-    if (!("serviceWorker" in navigator) || !("PushManager" in window)) return "This browser cannot receive push notifications.";
+    if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) return "This browser cannot receive notifications. Open Plan-it in Chrome, Edge or Firefox, or install it to your Home Screen, then try again.";
     const reg = await navigator.serviceWorker.ready;
     const existing = await reg.pushManager.getSubscription();
     if (existing) {
@@ -70,11 +72,13 @@ export function usePwa(): Pwa {
     if (deferred.current) {
       deferred.current.prompt();
       const r = await deferred.current.userChoice;
-      deferred.current = null; setCanInstall(false);
-      return r.outcome === "accepted" ? "Plan-it is installing." : "Install cancelled.";
+      deferred.current = null;
+      if (r.outcome === "accepted") { setCanInstall(false); return "Plan-it is installing."; }
+      return "Install cancelled.";
     }
-    return "To install: tap Share, then Add to Home Screen.";
-  }, []);
+    if (ios) return "To install: tap Share (the square with an arrow), then Add to Home Screen.";
+    return "To install: open your browser menu (⋮ or ⋯) and choose Install app or Add to Home screen.";
+  }, [ios]);
 
   return { pushSupported, subscribed, canInstall, toggleNotifications, install };
 }

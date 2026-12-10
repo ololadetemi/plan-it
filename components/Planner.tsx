@@ -381,13 +381,11 @@ export default function Planner({ profile, tasks, setTasks, reload, saveProfile,
             {menuOpen && (
               <div className="menu" role="menu">
                 <button className="menu-item" role="menuitem" onClick={() => { setMenuOpen(false); onEditProfile(); }}>Edit profile</button>
-                {pwa.pushSupported && (
-                  <button className="menu-item" role="menuitemcheckbox" aria-checked={pwa.subscribed}
-                    onClick={async () => showToast(await pwa.toggleNotifications().catch((e) => e.message))}>
-                    <span>Notifications: {pwa.subscribed ? "On" : "Off"}</span>
-                    <span className={"menu-switch" + (pwa.subscribed ? " on" : "")} aria-hidden="true" />
-                  </button>
-                )}
+                <button className="menu-item" role="menuitemcheckbox" aria-checked={pwa.subscribed}
+                  onClick={async () => showToast(await pwa.toggleNotifications().catch((e) => e.message))}>
+                  <span>Notifications: {pwa.subscribed ? "On" : "Off"}</span>
+                  <span className={"menu-switch" + (pwa.subscribed ? " on" : "")} aria-hidden="true" />
+                </button>
                 {pwa.canInstall && (
                   <button className="menu-item" role="menuitem" onClick={async () => { setMenuOpen(false); showToast(await pwa.install()); }}>Install app</button>
                 )}
