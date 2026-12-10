@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Tour, { type TourStep } from "./Tour";
 import {
   PALETTE, addDays, api, fmtDate, fmtTime, sortTasks, todayStr, tomorrowStr, ymd, type Profile, type Task,
 } from "@/lib/client";
@@ -17,6 +18,13 @@ const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 
 
 type Toast = { text: string; action?: { label: string; fn: () => void } } | null;
 type Overlay = { title: string; sub: string } | null;
+
+const TOUR_STEPS: TourStep[] = [
+  { target: "star", title: "Star a task you do often", text: "Tap ☆ and it is saved in Reuse, so you can add it again in one tap." },
+  { target: "move", title: "Move it to tomorrow", text: "Today too full? Tap ↷ and the task moves to tomorrow." },
+  { target: "delete", title: "Delete a task", text: "Tap × to remove a task. You get a few seconds to undo." },
+  { target: "reuse", title: "Reuse a task", text: "Tap Reuse to add a starred or recent task without typing it. Tap × on one to take it off the list." },
+];
 
 export default function Planner({ profile, tasks, setTasks, reload, saveProfile, onEditProfile, onSignOut, onDeleteAccount, pwa }: {
   profile: Profile; tasks: Task[]; setTasks: React.Dispatch<React.SetStateAction<Task[]>>; reload: () => void;
@@ -37,6 +45,7 @@ export default function Planner({ profile, tasks, setTasks, reload, saveProfile,
   const [celebration, setCelebration] = useState<Overlay>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [delOpen, setDelOpen] = useState(false);
+  const [tour, setTour] = useState(false);
   const [delPw, setDelPw] = useState("");
   const [delErr, setDelErr] = useState("");
   const [delBusy, setDelBusy] = useState(false);
@@ -216,6 +225,7 @@ export default function Planner({ profile, tasks, setTasks, reload, saveProfile,
       await api("/api/tasks", "POST", t);
     } catch (e: any) { showErr(e.message); reload(); return; }
     setActiveNow(true);
+    if (profile.reuseHidden?.includes(name.toLowerCase())) saveProfile({ reuseHidden: profile.reuseHidden.filter((h) => h !== name.toLowerCase()) }).catch(() => {});
     setTitle(""); setNewCat(""); setCategory(cat); setPriority("normal"); setDueTime("");
     setReuseOpen(false);
     titleRef.current?.focus();
@@ -230,26 +240,54 @@ export default function Planner({ profile, tasks, setTasks, reload, saveProfile,
   const stuck = isWeekday(acctToday) && !dismissedKeys.includes("stalled") ? stalled(tasks)[0] : undefined;
   const quiet = isWeekday(acctToday) && !activeNow && !dismissedKeys.includes("inactivity") && isInactive(profile.lastActivity, acctToday);
 
+  /* ---------- first-time tips ---------- */
+  const finishTour = useCallback(() => {
+    setTour(false);
+    if (!profile.tourDone) saveProfile({ tourDone: true }).catch(() => {});
+  }, [profile.tourDone, saveProfile]);
+  useEffect(() => { // once per account, on Today, when nothing else is on screen
+    if (profile.tourDone || tour || view !== "today" || !tasks.some((t) => !t.done) || celebration || banner || menuOpen || reuseOpen) return;
+    const t = setTimeout(() => setTour(true), 900);
+    return () => clearTimeout(t);
+  }, [profile.tourDone, tour, view, tasks, celebration, banner, menuOpen, reuseOpen]);
+
   /* ---------- reuse ---------- */
   const favorites = useMemo(() => { const m = new Map<string, Task>(); tasks.forEach((t) => t.fav && m.set(t.title.toLowerCase(), t)); return [...m.values()]; }, [tasks]);
   const recents = useMemo(() => {
     const fav = new Set(favorites.map((t) => t.title.toLowerCase()));
+    const hidden = new Set(profile.reuseHidden ?? []);
     const seen = new Map<string, Task>();
     [...tasks].sort((a, b) => (b.doneAt || 0) - (a.doneAt || 0) || b.date.localeCompare(a.date)).forEach((t) => {
       const k = t.title.toLowerCase();
-      if (!fav.has(k) && !seen.has(k) && seen.size < 8) seen.set(k, t);
+      if (!fav.has(k) && !hidden.has(k) && !seen.has(k) && seen.size < 8) seen.set(k, t);
     });
     return [...seen.values()];
-  }, [tasks, favorites]);
+  }, [tasks, favorites, profile.reuseHidden]);
   function applyReuse(t: Task) {
     setTitle(t.title); setPriority(t.priority);
     setCategory(profile.categories.includes(t.category) ? t.category : profile.categories[0] ?? "");
     setReuseOpen(false); titleRef.current?.focus();
   }
+  /** Takes a task off the Reuse list. The task itself is untouched; adding a task with the same title brings it back. */
+  function removeFromReuse(t: Task, fav: boolean) {
+    const k = t.title.toLowerCase();
+    // Unstar it (if it was a favorite) and hide the title from Recently used, so it leaves Reuse completely.
+    const ids = fav ? tasks.filter((x) => x.fav && x.title.toLowerCase() === k).map((x) => x.id) : [];
+    ids.forEach((id) => patch(id, { fav: false }));
+    const before = profile.reuseHidden ?? [];
+    saveProfile({ reuseHidden: [...before.filter((h) => h !== k), k].slice(-100) }).catch(() => showErr("Could not update Reuse. Try again."));
+    showToast(`Removed "${t.title}" from Reuse`, { label: "Undo", fn: () => {
+      ids.forEach((id) => patch(id, { fav: true }));
+      saveProfile({ reuseHidden: before }).catch(() => {});
+    } });
+  }
   const reuseChip = (t: Task, fav: boolean) => (
-    <button key={t.id} className="reuse-chip" type="button" onClick={() => applyReuse(t)}>
-      <span className="r-dot" style={{ background: catColor(t.category) }} />{t.title}{fav && <span className="r-star">★</span>}
-    </button>
+    <span key={t.id} className="reuse-chip-wrap">
+      <button className="reuse-chip" type="button" onClick={() => applyReuse(t)}>
+        <span className="r-dot" style={{ background: catColor(t.category) }} />{t.title}{fav && <span className="r-star">★</span>}
+      </button>
+      <button className="reuse-x" type="button" aria-label={`Remove ${t.title} from Reuse`} title="Remove from Reuse" onClick={() => removeFromReuse(t, fav)}>×</button>
+    </span>
   );
 
   /* ---------- rendering pieces ---------- */
@@ -265,12 +303,13 @@ export default function Planner({ profile, tasks, setTasks, reload, saveProfile,
 
   function taskRow(t: Task, showCat: boolean, tier: Task[]) {
     const i = tier.findIndex((x) => x.id === t.id);
+    const anchor = (k: string) => (!t.done && view === "today" ? { "data-tour": k } : {});
     return (
       <div className={"task" + (t.done ? " done" : "")} key={t.id}>
         <button className="check" title={t.done ? "Mark as not done" : "Mark as done"} aria-label={t.title} onClick={() => toggleDone(t)}>
           {t.done && (meta.checkIcon ? <svg><use href={`#${meta.checkIcon}`} /></svg> : meta.checkGlyph)}
         </button>
-        <div className="t-body">
+        <div className="t-body" tabIndex={-1}>
           <div className="t-title">{t.title}</div>
           {(t.priority !== "normal" || (view === "today" && t.date < today) || showCat || (!t.done && (t.movedCount ?? 0) >= 3)) && (
             <div className="t-meta">
@@ -284,12 +323,12 @@ export default function Planner({ profile, tasks, setTasks, reload, saveProfile,
         </div>
         <div className="acts">
           {!t.done && tier.length > 1 && (<>
-            <button className="act" title="Move up" aria-label="Move up" disabled={i <= 0} onClick={() => moveTask(t, -1, tier)}>↑</button>
-            <button className="act" title="Move down" aria-label="Move down" disabled={i >= tier.length - 1} onClick={() => moveTask(t, 1, tier)}>↓</button>
+            <button className="act reorder" title="Move up" aria-label="Move up" disabled={i <= 0} onClick={() => moveTask(t, -1, tier)}>↑</button>
+            <button className="act reorder" title="Move down" aria-label="Move down" disabled={i >= tier.length - 1} onClick={() => moveTask(t, 1, tier)}>↓</button>
           </>)}
-          <button className={"star" + (t.fav ? " on" : "")} title={t.fav ? "Remove from favorites" : "Save as a favorite task"} aria-label="Toggle favorite" onClick={() => patch(t.id, { fav: !t.fav })}>{t.fav ? "★" : "☆"}</button>
-          {!t.done && view === "today" && <button className="act" title="Move to tomorrow" aria-label="Move to tomorrow" onClick={() => patch(t.id, { date: tomorrow })}>↷</button>}
-          <button className="act" title="Delete" aria-label="Delete task" onClick={() => removeTask(t)}>×</button>
+          <button {...anchor("star")} className={"star" + (t.fav ? " on" : "")} title={t.fav ? "Remove from favorites" : "Save as a favorite task"} aria-label="Toggle favorite" onClick={() => patch(t.id, { fav: !t.fav })}>{t.fav ? "★" : "☆"}</button>
+          {!t.done && view === "today" && <button {...anchor("move")} className="act" title="Move to tomorrow" aria-label="Move to tomorrow" onClick={() => patch(t.id, { date: tomorrow })}>↷</button>}
+          <button {...anchor("delete")} className="act" title="Delete" aria-label="Delete task" onClick={() => removeTask(t)}>×</button>
         </div>
       </div>
     );
@@ -343,11 +382,12 @@ export default function Planner({ profile, tasks, setTasks, reload, saveProfile,
   const prioLabel = { low: "Low priority", normal: "Normal priority", high: "High priority" }[priority];
 
   return (
-    <div className="pl-win" id="win" data-theme={profile.theme}>
+    <div className={"pl-win" + (tour ? " touring" : "")} id="win" data-theme={profile.theme}>
       <div className="card">
         <div className="lace" />
         <svg className="topbow" aria-hidden="true"><use href={`#${meta.icon}`} /></svg>
         <div className="confetti-layer" ref={confettiRef} style={{ zIndex: 45 }} />
+        {tour && <Tour steps={TOUR_STEPS} onDone={finishTour} />}
         {delOpen && (
           <div className="confirm-wrap" role="dialog" aria-modal="true" aria-labelledby="del-title">
             <form className="confirm" onSubmit={async (e) => {
@@ -389,6 +429,7 @@ export default function Planner({ profile, tasks, setTasks, reload, saveProfile,
                 {pwa.canInstall && (
                   <button className="menu-item" role="menuitem" onClick={async () => { setMenuOpen(false); showToast(await pwa.install()); }}>Install app</button>
                 )}
+                <button className="menu-item" role="menuitem" onClick={() => { setMenuOpen(false); setReuseOpen(false); setView("today"); setTimeout(() => setTour(true), 300); }}>Show tips</button>
                 <button className="menu-item" role="menuitem" onClick={() => { setMenuOpen(false); onSignOut(); }}>Sign out</button>
                 <button className="menu-item danger" role="menuitem" onClick={() => { setMenuOpen(false); setDelPw(""); setDelErr(""); setDelOpen(true); }}>Delete account</button>
               </div>
@@ -481,7 +522,7 @@ export default function Planner({ profile, tasks, setTasks, reload, saveProfile,
           <div className="titlerow">
             <input type="text" id="titleIn" ref={titleRef} placeholder="Add a task ♡" maxLength={120} autoComplete="off" value={title}
               onChange={(e) => setTitle(e.target.value)} onKeyDown={(e) => e.key === "Enter" && addTask()} />
-            <button className="reuse-btn" type="button" title="Reuse a past task" onClick={() => setReuseOpen((o) => !o)}>
+            <button data-tour="reuse" className="reuse-btn" type="button" title="Reuse a past task" onClick={() => setReuseOpen((o) => !o)}>
               <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M4 10a6 6 0 1 1 1.8 4.3M4 10V5m0 5h5" /></svg>Reuse
             </button>
           </div>

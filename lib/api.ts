@@ -24,6 +24,8 @@ export const DEFAULT_PROFILE = {
   celebrated: [] as string[],
   lastActivity: null as string | null,
   cardsDismissed: { date: "", keys: [] as string[] },
+  reuseHidden: [] as string[],
+  tourDone: false,
 };
 
 export async function getProfile(uid: string) {
@@ -87,6 +89,11 @@ export function cleanProfile(b: any): { ok: Record<string, unknown> } | { error:
     if (!c || !(c.date === "" || isDate(c.date)) || !Array.isArray(c.keys) || c.keys.length > 10) return { error: "Invalid dismissal." };
     out.cardsDismissed = { date: c.date, keys: c.keys.map((k: unknown) => String(k).slice(0, 40)) };
   }
+  if ("reuseHidden" in b) {
+    if (!Array.isArray(b.reuseHidden) || b.reuseHidden.length > 100) return { error: "Too many hidden tasks." };
+    out.reuseHidden = [...new Set(b.reuseHidden.map((x: unknown) => String(x).trim().toLowerCase().slice(0, 200)).filter(Boolean))];
+  }
+  if ("tourDone" in b) out.tourDone = !!b.tourDone;
   if ("celebrated" in b) {
     if (!Array.isArray(b.celebrated) || b.celebrated.length > 200) return { error: "Invalid celebrations." };
     out.celebrated = b.celebrated.map((x: unknown) => String(x).slice(0, 20));

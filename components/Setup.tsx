@@ -15,6 +15,7 @@ export default function Setup({ initial, editing, onFinish, onCancel, onPreviewT
   const [removed, setRemoved] = useState<{ name: string; index: number } | null>(null);
   const undoTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const [busy, setBusy] = useState(false);
+  const [timeTouched, setTimeTouched] = useState(false);
   const [err, setErr] = useState("");
   const [tz, setTz] = useState("");
   useEffect(() => { try { setTz(Intl.DateTimeFormat().resolvedOptions().timeZone); } catch { setTz(""); } }, []);
@@ -122,10 +123,11 @@ export default function Setup({ initial, editing, onFinish, onCancel, onPreviewT
             <p className="eyebrow">Step 4 of 4</p>
             <h2>Please select your preferred check-in times</h2>
             <p className="help">Up to 4 times a day. Edit any of them, or remove one.</p>
+            {!timeTouched && d.times.length > 0 && <div className="time-tip" aria-hidden="true">Tap to edit your time</div>}
             <div className="time-list">
               {d.times.map((t, i) => (
                 <div className="time-row" key={i}>
-                  <input type="time" value={t} onChange={(e) => set({ times: d.times.map((x, j) => (j === i ? e.target.value : x)) })} />
+                  <input type="time" value={t} aria-label={`Check-in time ${i + 1}, tap to edit`} onFocus={() => setTimeTouched(true)} onChange={(e) => { setTimeTouched(true); set({ times: d.times.map((x, j) => (j === i ? e.target.value : x)) }); }} />
                   <button aria-label="Remove this check-in" onClick={() => set({ times: d.times.filter((_, j) => j !== i) })}>×</button>
                 </div>
               ))}

@@ -10,6 +10,8 @@ export type Profile = {
   celebrated: string[];
   lastActivity: string | null;
   cardsDismissed: { date: string; keys: string[] };
+  reuseHidden?: string[]; // lower-cased titles hidden from Reuse
+  tourDone?: boolean;
 };
 
 const pad = (n: number) => String(n).padStart(2, "0");

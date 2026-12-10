@@ -450,3 +450,37 @@
 .pl .confirm-err { color: #b3261e; font-size: 13px; margin: 8px 0 0; }
 .pl .confirm-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 16px; }
 .pl .pill.solid.danger { background: #b3261e; border-color: #b3261e; color: #fff; }
+
+/* Reuse chips with a remove button */
+.pl .reuse-chip-wrap { display: inline-flex; align-items: stretch; }
+.pl .reuse-chip-wrap .reuse-chip { border-top-right-radius: 0; border-bottom-right-radius: 0; border-right: 0; }
+.pl .reuse-x { border: 1px solid var(--line); border-left: 0; border-radius: 0 99px 99px 0; background: #fff; color: var(--plum-soft); font-size: 14px; line-height: 1; padding: 0 9px 0 6px; cursor: pointer; }
+.pl .reuse-x:hover { background: var(--petal); color: var(--plum); }
+
+/* Phones have no hover: keep star, move and delete visible; up/down appear when a row is tapped */
+@media (hover: none) {
+  .pl .acts { opacity: 1; }
+  .pl .act.reorder { display: none; }
+  .pl .task:focus-within .act.reorder { display: inline-block; }
+}
+.pl .t-body:focus { outline: none; }
+.pl .pl-win.touring .acts { opacity: 1; }
+
+/* First-time tips */
+.pl .card > .tour { max-width: none; }
+.pl .tour { position: fixed; inset: 0; z-index: 60; font-family: var(--sans); }
+.pl .tour-block { position: absolute; inset: 0; }
+.pl .tour-ring { position: fixed; border-radius: 12px; border: 2px solid #fff; box-shadow: 0 0 0 9999px rgba(40, 30, 45, .5); pointer-events: none; transition: top .2s, left .2s, width .2s, height .2s; }
+.pl .tour-tip { position: fixed; background: #fff; border-radius: 16px; padding: 14px 16px; box-shadow: 0 12px 34px rgba(0, 0, 0, .22); color: var(--plum); box-sizing: border-box; }
+.pl .tour-count { margin: 0 0 4px; font-size: 11.5px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--plum-soft); }
+.pl .tour-title { margin: 0 0 4px; font-family: var(--serif); font-weight: 600; font-size: 18px; color: var(--rose-deep); }
+.pl .tour-text { margin: 0; font-size: 14px; line-height: 1.45; }
+.pl .tour-actions { display: flex; justify-content: flex-end; align-items: center; gap: 10px; margin-top: 12px; }
+.pl .tour-skip { border: 0; background: transparent; color: var(--plum-soft); font: inherit; font-size: 13px; cursor: pointer; padding: 6px; }
+
+/* Setup: check-in time tip */
+.pl .time-tip { position: relative; display: inline-block; width: fit-content; align-self: flex-start; margin: 0 0 10px; padding: 5px 11px; border-radius: 10px; font-size: 12.5px; font-weight: 600; color: #fff; background: var(--wz-rose, #c2467f); }
+.pl .time-tip::after { content: ''; position: absolute; left: 18px; bottom: -5px; border: 5px solid transparent; border-bottom: 0; border-top-color: var(--wz-rose, #c2467f); }
+/* Toasts (and their Undo) stay above the Reuse panel when both are open */
+.pl .toast { z-index: 6; }
+.pl .reuse-panel { z-index: 5; }
