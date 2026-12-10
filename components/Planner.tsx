@@ -24,6 +24,7 @@ const TOUR_STEPS: TourStep[] = [
   { target: "move", title: "Move it to tomorrow", text: "Today too full? Tap ↷ and the task moves to tomorrow." },
   { target: "delete", title: "Delete a task", text: "Tap × to remove a task. You get a few seconds to undo." },
   { target: "reuse", title: "Reuse a task", text: "Tap Reuse to add a starred or recent task without typing it. Tap × on one to take it off the list." },
+  { target: "settings", title: "Your settings", text: "Tap ⚙ to edit your profile, add Plan-it to your home screen, turn on notifications, or see these tips again." },
 ];
 
 const REMIND_SNOOZE = "planit-reminders-snooze"; // per device: install and notification state are per device
@@ -48,6 +49,7 @@ export default function Planner({ profile, tasks, setTasks, reload, saveProfile,
   const [menuOpen, setMenuOpen] = useState(false);
   const [delOpen, setDelOpen] = useState(false);
   const [tour, setTour] = useState(false);
+  const [remindTour, setRemindTour] = useState(false);
   const [remindSnoozed, setRemindSnoozed] = useState(true); // true until this device's choice is read, so the card never flashes
   useEffect(() => { setRemindSnoozed(Number(localStorage.getItem(REMIND_SNOOZE) || 0) > Date.now()); }, []);
   const [delPw, setDelPw] = useState("");
@@ -255,6 +257,26 @@ export default function Planner({ profile, tasks, setTasks, reload, saveProfile,
     return () => clearTimeout(t);
   }, [profile.tourDone, tour, view, tasks, celebration, banner, menuOpen, reuseOpen]);
 
+  /* ---------- reminders: home screen first, then notifications (per device) ---------- */
+  const snoozeRemind = useCallback(() => { localStorage.setItem(REMIND_SNOOZE, String(Date.now() + 3 * 86400000)); setRemindSnoozed(true); }, []);
+  const finishRemind = useCallback(() => { setRemindTour(false); setMenuOpen(false); snoozeRemind(); }, [snoozeRemind]);
+  useEffect(() => {
+    if (!pwa.ready || pwa.subscribed || !profile.tourDone || tour || remindTour || remindSnoozed || view !== "today" || celebration || banner || reuseOpen || delOpen) return;
+    const t = setTimeout(() => setRemindTour(true), 1200);
+    return () => clearTimeout(t);
+  }, [pwa.ready, pwa.subscribed, profile.tourDone, tour, remindTour, remindSnoozed, view, celebration, banner, reuseOpen, delOpen]);
+  const openMenu = () => setMenuOpen(true);
+  const remindSteps: TourStep[] = !pwa.standalone
+    ? [pwa.ios
+      ? { target: "install", before: openMenu, title: "Get your reminders: step 1 of 2",
+          text: <>Check-ins and reminders arrive as notifications, and on iPhone and iPad they only work from the Home Screen. Tap <b>Share</b> (the square with an arrow), then <b>Add to Home Screen</b>. Then open Plan-it from there.</> }
+      : { target: "install", before: openMenu, title: "Get your reminders: step 1 of 2",
+          text: "Check-ins and reminders arrive as notifications, and those only work once Plan-it is on your home screen. If nothing happens, open your browser menu (⋮) and choose Install app.",
+          action: { label: "Add to home screen", run: async () => showToast(await pwa.install()) } }]
+    : [{ target: "notify", before: openMenu, title: "Get your reminders: step 2 of 2",
+        text: pwa.blocked ? "Notifications are blocked for Plan-it. Allow them in your settings, then tap the button." : "Turn on notifications so check-ins and reminders reach you.",
+        action: { label: "Turn on notifications", run: async () => showToast(await pwa.toggleNotifications().catch((e) => e.message)) } }];
+
   /* ---------- reuse ---------- */
   const favorites = useMemo(() => { const m = new Map<string, Task>(); tasks.forEach((t) => t.fav && m.set(t.title.toLowerCase(), t)); return [...m.values()]; }, [tasks]);
   const recents = useMemo(() => {
@@ -392,6 +414,7 @@ export default function Planner({ profile, tasks, setTasks, reload, saveProfile,
         <svg className="topbow" aria-hidden="true"><use href={`#${meta.icon}`} /></svg>
         <div className="confetti-layer" ref={confettiRef} style={{ zIndex: 45 }} />
         {tour && <Tour steps={TOUR_STEPS} onDone={finishTour} />}
+        {remindTour && !tour && <Tour steps={remindSteps} onDone={finishRemind} skipLabel="Not now" />}
         {delOpen && (
           <div className="confirm-wrap" role="dialog" aria-modal="true" aria-labelledby="del-title">
             <form className="confirm" onSubmit={async (e) => {
@@ -421,17 +444,17 @@ export default function Planner({ profile, tasks, setTasks, reload, saveProfile,
         <div className="top">
           <span className="spark">{meta.spark}</span>
           <div className="menu-wrap" ref={menuRef}>
-            <button className="x gear" title="Settings" aria-label="Settings" aria-haspopup="menu" aria-expanded={menuOpen} onClick={() => setMenuOpen((o) => !o)}>⚙</button>
+            <button data-tour="settings" className="x gear" title="Settings" aria-label="Settings" aria-haspopup="menu" aria-expanded={menuOpen} onClick={() => setMenuOpen((o) => !o)}>⚙</button>
             {menuOpen && (
               <div className="menu" role="menu">
                 <button className="menu-item" role="menuitem" onClick={() => { setMenuOpen(false); onEditProfile(); }}>Edit profile</button>
-                <button className="menu-item" role="menuitemcheckbox" aria-checked={pwa.subscribed}
+                <button data-tour="notify" className="menu-item" role="menuitemcheckbox" aria-checked={pwa.subscribed}
                   onClick={async () => showToast(await pwa.toggleNotifications().catch((e) => e.message))}>
                   <span>Notifications: {pwa.subscribed ? "On" : "Off"}</span>
                   <span className={"menu-switch" + (pwa.subscribed ? " on" : "")} aria-hidden="true" />
                 </button>
                 {pwa.canInstall && (
-                  <button className="menu-item" role="menuitem" onClick={async () => { setMenuOpen(false); showToast(await pwa.install()); }}>Install app</button>
+                  <button data-tour="install" className="menu-item" role="menuitem" onClick={async () => { setMenuOpen(false); showToast(await pwa.install()); }}>Install app</button>
                 )}
                 <button className="menu-item" role="menuitem" onClick={() => { setMenuOpen(false); setReuseOpen(false); setView("today"); setTimeout(() => setTour(true), 300); }}>Show tips</button>
                 <button className="menu-item" role="menuitem" onClick={() => { setMenuOpen(false); onSignOut(); }}>Sign out</button>
@@ -476,30 +499,6 @@ export default function Planner({ profile, tasks, setTasks, reload, saveProfile,
         </nav>
 
         <main>
-          {view === "today" && pwa.ready && !pwa.subscribed && profile.tourDone && !tour && !banner && !remindSnoozed && (() => {
-            const snooze = () => { localStorage.setItem(REMIND_SNOOZE, String(Date.now() + 3 * 86400000)); setRemindSnoozed(true); };
-            const turnOn = async () => showToast(await pwa.toggleNotifications().catch((e) => e.message));
-            return (
-              <div className="acct-card remind-card" role="status">
-                <button className="acct-x" aria-label="Not now" title="Not now" onClick={snooze}>×</button>
-                <div className="remind-head"><b>Get your reminders</b><span className="remind-step">Step {pwa.standalone ? 2 : 1} of 2</span></div>
-                <div className="acct-text">
-                  {!pwa.standalone
-                    ? (pwa.ios ? <>Add Plan-it to your Home Screen: tap <b>Share</b>, then <b>Add to Home Screen</b>. Then turn on notifications from there.</>
-                      : "Add Plan-it to your home screen, then turn on notifications from there.")
-                    : pwa.blocked ? "Notifications are blocked. Allow them in your settings, then try again."
-                    : "Turn on notifications so check-ins and reminders reach you."}
-                </div>
-                {(pwa.standalone || !pwa.ios) && (
-                  <div className="b-actions">
-                    {pwa.standalone
-                      ? <button className="pill solid" onClick={turnOn}>Turn on notifications</button>
-                      : <button className="pill solid" onClick={async () => showToast(await pwa.install())}>Add to home screen</button>}
-                  </div>
-                )}
-              </div>
-            );
-          })()}
           {view === "today" && stuck && (
             <div className="acct-card" role="status">
               <button className="acct-x" aria-label="Dismiss" onClick={() => { setTiming(null); dismissCard("stalled"); }}>×</button>
