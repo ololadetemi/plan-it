@@ -481,24 +481,22 @@ export default function Planner({ profile, tasks, setTasks, reload, saveProfile,
             const turnOn = async () => showToast(await pwa.toggleNotifications().catch((e) => e.message));
             return (
               <div className="acct-card remind-card" role="status">
-                <button className="acct-x" aria-label="Not now" onClick={snooze}>×</button>
-                <div className="acct-text"><b>Get your check-ins and reminders</b><br />They only reach you as notifications, and those only work once Plan-it is on your home screen. Two steps:</div>
-                <ol className="remind-steps">
-                  <li className={pwa.standalone ? "done" : ""}>
-                    <b>Add Plan-it to your home screen.</b>{" "}
-                    {pwa.standalone ? "Done."
-                      : pwa.ios ? <>Tap <b>Share</b> (the square with an arrow), then <b>Add to Home Screen</b>, then <b>Add</b>.</>
-                      : <button className="pill solid remind-btn" onClick={async () => showToast(await pwa.install())}>Add to home screen</button>}
-                  </li>
-                  <li>
-                    <b>Turn on notifications.</b>{" "}
-                    {!pwa.standalone ? "Open Plan-it from your home screen, then turn them on there."
-                      : pwa.blocked ? "Notifications are blocked for Plan-it. Allow them in your phone or browser settings, then tap the button."
-                      : null}
-                    {pwa.standalone && <button className="pill solid remind-btn" onClick={turnOn}>Turn on notifications</button>}
-                  </li>
-                </ol>
-                <div className="b-actions"><button className="pill" onClick={snooze}>Not now</button></div>
+                <button className="acct-x" aria-label="Not now" title="Not now" onClick={snooze}>×</button>
+                <div className="remind-head"><b>Get your reminders</b><span className="remind-step">Step {pwa.standalone ? 2 : 1} of 2</span></div>
+                <div className="acct-text">
+                  {!pwa.standalone
+                    ? (pwa.ios ? <>Add Plan-it to your Home Screen: tap <b>Share</b>, then <b>Add to Home Screen</b>. Then turn on notifications from there.</>
+                      : "Add Plan-it to your home screen, then turn on notifications from there.")
+                    : pwa.blocked ? "Notifications are blocked. Allow them in your settings, then try again."
+                    : "Turn on notifications so check-ins and reminders reach you."}
+                </div>
+                {(pwa.standalone || !pwa.ios) && (
+                  <div className="b-actions">
+                    {pwa.standalone
+                      ? <button className="pill solid" onClick={turnOn}>Turn on notifications</button>
+                      : <button className="pill solid" onClick={async () => showToast(await pwa.install())}>Add to home screen</button>}
+                  </div>
+                )}
               </div>
             );
           })()}
