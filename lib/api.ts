@@ -84,7 +84,7 @@ export function cleanProfile(b: any): { ok: Record<string, unknown> } | { error:
   if ("setupDone" in b) out.setupDone = !!b.setupDone;
   if ("cardsDismissed" in b) {
     const c = b.cardsDismissed;
-    if (!c || !isDate(c.date) || !Array.isArray(c.keys) || c.keys.length > 10) return { error: "Invalid dismissal." };
+    if (!c || !(c.date === "" || isDate(c.date)) || !Array.isArray(c.keys) || c.keys.length > 10) return { error: "Invalid dismissal." };
     out.cardsDismissed = { date: c.date, keys: c.keys.map((k: unknown) => String(k).slice(0, 40)) };
   }
   if ("celebrated" in b) {

@@ -53,9 +53,10 @@ export default function App() {
   }, [tasks, profile?.setupDone]);
 
   const saveProfile = useCallback(async (p: Partial<Profile>) => {
-    setProfile((x) => (x ? { ...x, ...p } : x));
-    const saved = await api<Profile>("/api/profile", "PUT", p);
-    setProfile(saved);
+    let before: Profile | null = null;
+    setProfile((x) => { before = x; return x ? { ...x, ...p } : x; });
+    try { setProfile(await api<Profile>("/api/profile", "PUT", p)); }
+    catch (e) { setProfile(before); throw e; } // undo the optimistic change so screen and server agree
   }, []);
 
   async function signOut() {
@@ -86,7 +87,12 @@ export default function App() {
           onCancel={() => { setPreview(null); setEditing(false); }}
           onFinish={async (d) => {
             const first = !profile.setupDone;
-            await saveProfile({ ...d, name: d.name.trim(), setupDone: true });
+            // Send only the setup fields, and wait for the server before leaving setup, so a failed save shows an error instead of looking finished.
+            const saved = await api<Profile>("/api/profile", "PUT", {
+              name: d.name.trim(), theme: d.theme, categories: d.categories, times: d.times,
+              planEnabled: d.planEnabled, planTime: d.planTime, timezone: d.timezone, setupDone: true,
+            });
+            setProfile(saved);
             if (first) {
               const today = new Date();
               const date = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
