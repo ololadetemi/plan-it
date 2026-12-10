@@ -56,7 +56,10 @@ export function usePwa(): Pwa {
   }, [ios, standalone]);
 
   const toggleNotifications = useCallback(async () => {
-    if (ios && !standalone) return "On iPhone and iPad, add Plan-it to your Home Screen first (Share, then Add to Home Screen). Then turn notifications on from the installed app.";
+    // Notifications are set up from the home screen app only (turning them off still works anywhere).
+    if (!standalone && !subscribed) return ios
+      ? "First add Plan-it to your Home Screen (Share, then Add to Home Screen). Then open it from there and turn notifications on."
+      : "First add Plan-it to your home screen (Install app in this menu). Then open it from there and turn notifications on.";
     if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) return "This browser cannot receive notifications. Open Plan-it in Chrome, Edge or Firefox, or install it to your Home Screen, then try again.";
     const reg = await navigator.serviceWorker.ready;
     const existing = await reg.pushManager.getSubscription();
@@ -76,7 +79,7 @@ export function usePwa(): Pwa {
     setSubscribed(true);
     await api("/api/push/test", "POST").catch(() => {});
     return "Notifications are on. A test is on its way.";
-  }, [ios, standalone]);
+  }, [ios, standalone, subscribed]);
 
   const install = useCallback(async () => {
     if (deferred.current) {

@@ -488,3 +488,6 @@
 /* Reminders setup card */
 .pl .remind-steps { margin: 8px 0 0; padding-left: 20px; font-size: 13.5px; line-height: 1.5; color: var(--plum); }
 .pl .remind-steps li { margin: 2px 0; }
+.pl .remind-steps li.done { color: var(--plum-soft); }
+.pl .remind-steps li.done b { text-decoration: line-through; }
+.pl .remind-btn { display: inline-block; margin: 6px 0 2px; }

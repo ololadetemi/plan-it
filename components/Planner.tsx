@@ -482,27 +482,23 @@ export default function Planner({ profile, tasks, setTasks, reload, saveProfile,
             return (
               <div className="acct-card remind-card" role="status">
                 <button className="acct-x" aria-label="Not now" onClick={snooze}>×</button>
-                {pwa.ios && !pwa.standalone ? (<>
-                  <div className="acct-text"><b>Get your check-ins and reminders</b><br />They arrive as notifications, and on iPhone and iPad that only works from the Home Screen app.</div>
-                  <ol className="remind-steps">
-                    <li>Tap <b>Share</b> (the square with an arrow).</li>
-                    <li>Tap <b>Add to Home Screen</b>, then <b>Add</b>.</li>
-                    <li>Open Plan-it from your Home Screen and tap <b>Turn on notifications</b>.</li>
-                  </ol>
-                  <div className="b-actions"><button className="pill" onClick={snooze}>Not now</button></div>
-                </>) : (<>
-                  <div className="acct-text">
-                    <b>Turn on notifications</b><br />
-                    {pwa.blocked
-                      ? "Notifications are blocked for Plan-it, so check-ins and reminders cannot reach you. Allow them for this site in your browser or phone settings, then tap Turn on notifications."
-                      : `Check-ins, due-time reminders and nudges only reach you as notifications.${pwa.standalone ? "" : " Adding Plan-it to your home screen also makes it open like an app."}`}
-                  </div>
-                  <div className="b-actions">
-                    <button className="pill solid" onClick={turnOn}>Turn on notifications</button>
-                    {!pwa.standalone && <button className="pill" onClick={async () => showToast(await pwa.install())}>Add to home screen</button>}
-                    <button className="pill" onClick={snooze}>Not now</button>
-                  </div>
-                </>)}
+                <div className="acct-text"><b>Get your check-ins and reminders</b><br />They only reach you as notifications, and those only work once Plan-it is on your home screen. Two steps:</div>
+                <ol className="remind-steps">
+                  <li className={pwa.standalone ? "done" : ""}>
+                    <b>Add Plan-it to your home screen.</b>{" "}
+                    {pwa.standalone ? "Done."
+                      : pwa.ios ? <>Tap <b>Share</b> (the square with an arrow), then <b>Add to Home Screen</b>, then <b>Add</b>.</>
+                      : <button className="pill solid remind-btn" onClick={async () => showToast(await pwa.install())}>Add to home screen</button>}
+                  </li>
+                  <li>
+                    <b>Turn on notifications.</b>{" "}
+                    {!pwa.standalone ? "Open Plan-it from your home screen, then turn them on there."
+                      : pwa.blocked ? "Notifications are blocked for Plan-it. Allow them in your phone or browser settings, then tap the button."
+                      : null}
+                    {pwa.standalone && <button className="pill solid remind-btn" onClick={turnOn}>Turn on notifications</button>}
+                  </li>
+                </ol>
+                <div className="b-actions"><button className="pill" onClick={snooze}>Not now</button></div>
               </div>
             );
           })()}
