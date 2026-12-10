@@ -10,6 +10,10 @@ function keyToBytes(b64: string) {
 
 export type Pwa = {
   pushSupported: boolean; subscribed: boolean; canInstall: boolean;
+  ready: boolean;      // subscription state has been checked on this device
+  standalone: boolean; // running as the installed (Home Screen) app
+  ios: boolean;
+  blocked: boolean;    // the person said no to notifications for this site
   toggleNotifications: () => Promise<string>; install: () => Promise<string>;
 };
 
@@ -18,6 +22,8 @@ export function usePwa(): Pwa {
   const [subscribed, setSubscribed] = useState(false);
   const [pushSupported, setPushSupported] = useState(false);
   const [canInstall, setCanInstall] = useState(false);
+  const [ready, setReady] = useState(false);
+  const [blocked, setBlocked] = useState(false);
   const deferred = useRef<any>(null);
   // iPads report themselves as a Mac, so also treat a touch-screen "Mac" as iOS.
   const ios = typeof navigator !== "undefined" && (/iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1));
@@ -26,16 +32,19 @@ export function usePwa(): Pwa {
   useEffect(() => {
     const supported = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
     setPushSupported(supported || ios);
+    if ("Notification" in window) setBlocked(Notification.permission === "denied");
+    if (!supported || !("serviceWorker" in navigator)) setReady(true);
     if ("serviceWorker" in navigator) {
       navigator.serviceWorker.register("/sw.js", { scope: "/", updateViaCache: "none" })
         .then(async (reg) => {
           if (!supported) return;
           const sub = await reg.pushManager.getSubscription();
           setSubscribed(!!sub && Notification.permission === "granted");
+          setReady(true);
           // Keep the server's copy fresh in case it was dropped.
           if (sub && Notification.permission === "granted") api("/api/push/subscribe", "POST", { subscription: sub.toJSON() }).catch(() => {});
         })
-        .catch(() => {});
+        .catch(() => setReady(true));
     }
     const onPrompt = (e: Event) => { e.preventDefault(); deferred.current = e; setCanInstall(true); };
     const onInstalled = () => { deferred.current = null; setCanInstall(false); };
@@ -60,6 +69,7 @@ export function usePwa(): Pwa {
     const key = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
     if (!key) return "Notifications are not set up on the server yet.";
     const perm = await Notification.requestPermission();
+    if (perm === "denied") setBlocked(true);
     if (perm !== "granted") return "Notifications are blocked. Allow them for this site in your browser settings, then try again.";
     const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyToBytes(key) as BufferSource });
     await api("/api/push/subscribe", "POST", { subscription: sub.toJSON() });
@@ -80,5 +90,5 @@ export function usePwa(): Pwa {
     return "To install: open your browser menu (⋮ or ⋯) and choose Install app or Add to Home screen.";
   }, [ios]);
 
-  return { pushSupported, subscribed, canInstall, toggleNotifications, install };
+  return { pushSupported, subscribed, canInstall, ready, standalone, ios, blocked, toggleNotifications, install };
 }

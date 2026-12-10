@@ -484,3 +484,7 @@
 /* Toasts (and their Undo) stay above the Reuse panel when both are open */
 .pl .toast { z-index: 6; }
 .pl .reuse-panel { z-index: 5; }
+
+/* Reminders setup card */
+.pl .remind-steps { margin: 8px 0 0; padding-left: 20px; font-size: 13.5px; line-height: 1.5; color: var(--plum); }
+.pl .remind-steps li { margin: 2px 0; }
