@@ -167,13 +167,15 @@ export default function Planner({ profile, tasks, setTasks, reload, saveProfile,
 
   function removeTask(t: Task) {
     setTasks((ts) => ts.filter((x) => x.id !== t.id));
-    api(`/api/tasks/${t.id}`, "DELETE").catch(reload);
+    const deleted = api(`/api/tasks/${t.id}`, "DELETE").then(() => true, () => { reload(); return false; });
     showToast(`Deleted "${t.title}"`, {
       label: "Undo",
-      fn: () => {
-        setTasks((ts) => [...ts, t]);
+      fn: async () => {
+        setTasks((ts) => (ts.some((x) => x.id === t.id) ? ts : [...ts, t]));
+        // Wait for the delete to land first, or the restore races it and the task ends up gone.
+        if (!(await deleted)) return; // delete never happened, so the task is still there
         const { id, ...rest } = t;
-        api("/api/tasks", "POST", { id, ...rest }).catch((e) => { showToast(e.message); reload(); });
+        api("/api/tasks", "POST", { id, ...rest }).catch(() => reload());
       },
     });
   }

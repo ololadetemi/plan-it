@@ -435,3 +435,6 @@
 .pl .acct-x:hover { background: var(--lilac); color: var(--plum); }
 .pl .acct-card input[type=time] { border: 1.5px solid var(--line); background: #fff; color: var(--plum); color-scheme: light; border-radius: 10px; padding: 4px 8px; font-size: 13px; }
 .pl .pill:disabled { opacity: .5; cursor: default; }
+
+/* The toast ignores taps so it never blocks the form under it, except its Undo button while it is showing. */
+.pl .toast.show .toast-action { pointer-events: auto; }
